@@ -63,7 +63,31 @@
         :solar="currentSolar"
         :reward="currentReward"
       />
-      <ShapleyPieChart ref="shapleyRef" />
+      <div class="right-panels">
+        <div class="panel-tabs">
+          <button
+            v-for="tab in rightPanelTabs"
+            :key="tab.id"
+            class="panel-tab"
+            :class="{ active: activeRightPanel === tab.id }"
+            @click="activeRightPanel = tab.id"
+          >
+            {{ tab.icon }} {{ tab.name }}
+          </button>
+        </div>
+        <div class="panel-content">
+          <ShapleyPieChart v-show="activeRightPanel === 'shapley'" ref="shapleyRef" />
+          <HumanMachinePanel
+            v-show="activeRightPanel === 'hmc'"
+            @statusUpdate="onHMCStatusUpdate"
+            @simulationComplete="onHMCSimulationComplete"
+          />
+          <StrategyComparisonPanel
+            v-show="activeRightPanel === 'comparison'"
+            @playbackUpdate="onPlaybackUpdate"
+          />
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -74,6 +98,8 @@ import MicrogridScene from './components/MicrogridScene.vue'
 import ControlPanel from './components/ControlPanel.vue'
 import StatusPanel from './components/StatusPanel.vue'
 import ShapleyPieChart from './components/ShapleyPieChart.vue'
+import HumanMachinePanel from './components/HumanMachinePanel.vue'
+import StrategyComparisonPanel from './components/StrategyComparisonPanel.vue'
 import { systemAPI, faultAPI } from './api'
 
 const topology = ref({ nodes: [], lines: [] })
@@ -85,7 +111,15 @@ const autoPlaying = ref(false)
 const systemConnected = ref(false)
 const disconnectedLines = ref([])
 const shapleyRef = ref(null)
+const activeRightPanel = ref('shapley')
+const coordinatorStatus = ref(null)
 let autoPlayInterval = null
+
+const rightPanelTabs = [
+  { id: 'shapley', name: 'Shapley', icon: '📊' },
+  { id: 'hmc', name: '人机协同', icon: '🤝' },
+  { id: 'comparison', name: '策略对比', icon: '⚖️' }
+]
 
 const currentStep = computed(() => {
   if (simulationSteps.value.length > 0) {
@@ -166,6 +200,24 @@ async function onLineClick(lineId) {
     } catch (e) {
       console.error('Inject fault failed:', e)
     }
+  }
+}
+
+function onHMCStatusUpdate(status) {
+  coordinatorStatus.value = status
+}
+
+function onHMCSimulationComplete(steps) {
+  simulationSteps.value = steps
+  timelineIndex.value = 0
+  if (steps.length > 0) {
+    applyStep(0)
+  }
+}
+
+function onPlaybackUpdate(data) {
+  if (data.marl && data.marl.power_flow) {
+    currentPowerFlow.value = data.marl.power_flow
   }
 }
 
@@ -425,5 +477,50 @@ onUnmounted(() => {
   background: linear-gradient(90deg, #1976d2, #4fc3f7);
   border-radius: 3px;
   transition: width 0.2s;
+}
+
+.right-panels {
+  width: 340px;
+  background: rgba(15, 20, 40, 0.95);
+  border-left: 1px solid #1e3a5f;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.panel-tabs {
+  display: flex;
+  border-bottom: 1px solid #1e3a5f;
+  flex-shrink: 0;
+}
+
+.panel-tab {
+  flex: 1;
+  padding: 10px 8px;
+  background: transparent;
+  border: none;
+  color: #90a4ae;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  border-bottom: 2px solid transparent;
+}
+
+.panel-tab:hover {
+  background: rgba(30, 58, 95, 0.4);
+  color: #e0e0e0;
+}
+
+.panel-tab.active {
+  color: #4fc3f7;
+  border-bottom-color: #4fc3f7;
+  background: rgba(79, 195, 247, 0.1);
+}
+
+.panel-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
 }
 </style>

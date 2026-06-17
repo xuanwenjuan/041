@@ -153,3 +153,118 @@ class SCADADataSummary(BaseModel):
     record_count: Optional[int] = None
     time_range: Optional[Dict[str, str]] = None
     error: Optional[str] = None
+
+
+class AgentLockRequest(BaseModel):
+    agent_name: str = Field(..., pattern=r'^(pv|bess|diesel|flex_load)$')
+    manual_action: Optional[List[float]] = None
+
+
+class AgentActionRequest(BaseModel):
+    agent_name: str = Field(..., pattern=r'^(pv|bess|diesel|flex_load)$')
+    action: List[float]
+
+
+class AgentStatusResponse(BaseModel):
+    success: bool
+    agent: Optional[str] = None
+    locked: Optional[bool] = None
+    manual_action: Optional[List[float]] = None
+    error: Optional[str] = None
+
+
+class CoordinatorStatusResponse(BaseModel):
+    operation_mode: str
+    locked_agents: Dict[str, Dict[str, Any]]
+
+
+class SemiAutoSimulationRequest(BaseModel):
+    max_steps: int = Field(default=24, ge=1, le=1000)
+
+
+class SemiAutoSimulationResponse(BaseModel):
+    steps: List[Dict[str, Any]]
+    operation_mode: str
+
+
+class ComparisonRequest(BaseModel):
+    max_steps: int = Field(default=48, ge=1, le=500)
+    baseline_type: str = Field(default="equal_increment",
+                              pattern=r'^(equal_increment|pid|rule_based)$')
+    seed: int = Field(default=42, ge=0)
+    realtime: bool = False
+
+
+class ComparisonResponse(BaseModel):
+    baseline_type: str
+    max_steps: int
+    seed: int
+    marl: Dict[str, Any]
+    baseline: Dict[str, Any]
+    comparison: Dict[str, Any]
+    cumulative_rewards: Dict[str, List[float]]
+    step_rewards: Dict[str, List[float]]
+
+
+class ComparisonStatusResponse(BaseModel):
+    running: bool
+    has_result: bool
+    last_result: Optional[Dict[str, Any]] = None
+
+
+class BaselineInfoResponse(BaseModel):
+    id: str
+    name: str
+    description: str
+
+
+class EMSStatusResponse(BaseModel):
+    ems_connected: bool
+    connection_status: str
+    last_heartbeat: Optional[float]
+    last_update: Optional[float]
+    telemetry_count: int
+    setpoints_count: int
+    control_mode: str
+
+
+class EMSTelemetryRequest(BaseModel):
+    timestamp: Optional[float] = None
+    solar_irradiance: Optional[float] = None
+    total_load: Optional[float] = None
+    electricity_price: Optional[float] = None
+    bess_soc: Optional[float] = None
+    voltage_pu: Optional[float] = None
+    frequency: Optional[float] = None
+    hour_of_day: Optional[int] = None
+    step_of_day: Optional[int] = None
+    pv_rated: Optional[float] = None
+    bess_capacity: Optional[float] = None
+    diesel_rated: Optional[float] = None
+    flex_load_base: Optional[float] = None
+    line_flows: Optional[Dict[str, float]] = None
+    node_voltages: Optional[Dict[str, float]] = None
+
+    class Config:
+        extra = "allow"
+
+
+class EMSSetpointsRequest(BaseModel):
+    timestamp: Optional[float] = None
+    pv_setpoint_kw: Optional[float] = None
+    bess_setpoint_kw: Optional[float] = None
+    diesel_setpoint_kw: Optional[float] = None
+    flex_load_setpoint_kw: Optional[float] = None
+    grid_exchange_limit_kw: Optional[float] = None
+
+    class Config:
+        extra = "allow"
+
+
+class EMSResponse(BaseModel):
+    status: str
+    timestamp: Optional[float] = None
+    fields_count: Optional[int] = None
+    fields_received: Optional[List[str]] = None
+    setpoints: Optional[Dict[str, Any]] = None
+

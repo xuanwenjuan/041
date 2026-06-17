@@ -75,6 +75,41 @@ export const shapleyAPI = {
   stepShapley: (observations) => api.post('/shapley/step-shapley', observations)
 }
 
+export const coordinatorAPI = {
+  status: () => api.get('/coordinator/status'),
+  lockAgent: (agentName, manualAction = null) =>
+    api.post('/coordinator/lock', { agent_name: agentName, manual_action: manualAction }),
+  unlockAgent: (agentName) =>
+    api.post('/coordinator/unlock', { agent_name: agentName }),
+  setAction: (agentName, action) =>
+    api.post('/coordinator/set-action', { agent_name: agentName, action }),
+  simulate: (maxSteps = 24) =>
+    api.post('/coordinator/simulate', { max_steps: maxSteps }),
+  getHybridActions: (observations) =>
+    api.post('/coordinator/hybrid-actions', observations),
+  telemetryHistory: (limit = 100) => api.get(`/coordinator/telemetry-history?limit=${limit}`),
+  setTelemetry: (telemetry) => api.post('/coordinator/telemetry', telemetry)
+}
+
+export const comparisonAPI = {
+  baselines: () => api.get('/comparison/baselines'),
+  run: (maxSteps = 48, baselineType = 'equal_increment', seed = 42, realtime = false) =>
+    api.post('/comparison/run', { max_steps: maxSteps, baseline_type: baselineType, seed, realtime }),
+  startAsync: (maxSteps = 48, baselineType = 'equal_increment', seed = 42) =>
+    api.post('/comparison/start-async', { max_steps: maxSteps, baseline_type: baselineType, seed }),
+  status: () => api.get('/comparison/status')
+}
+
+export const emsAPI = {
+  sendTelemetry: (telemetry) => api.post('/ems/telemetry', telemetry),
+  sendSetpoints: (setpoints) => api.post('/ems/setpoints', setpoints),
+  status: () => api.get('/ems/status'),
+  latestTelemetry: () => api.get('/ems/telemetry/latest'),
+  telemetryHistory: (limit = 100) => api.get(`/ems/telemetry/history?limit=${limit}`),
+  setpointsHistory: (limit = 100) => api.get(`/ems/setpoints/history?limit=${limit}`),
+  observations: () => api.get('/ems/observations')
+}
+
 export function getRealtimeWebSocket() {
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
   const host = window.location.hostname

@@ -5,7 +5,8 @@ from contextlib import asynccontextmanager
 from .config import settings
 from .routes import (
     training_router, inference_router, model_router, system_router,
-    finetune_router, fault_router, shapley_router
+    finetune_router, fault_router, shapley_router,
+    coordinator_router, comparison_router, ems_router
 )
 from .storage import InfluxDBStorage, MinIOStorage, SCADADataLoader
 
@@ -29,7 +30,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Microgrid MARL Digital Twin Platform",
     description="基于多智能体强化学习的微电网调度数字孪生平台",
-    version="2.0.0",
+    version="3.0.0",
     lifespan=lifespan
 )
 
@@ -48,13 +49,16 @@ app.include_router(system_router)
 app.include_router(finetune_router)
 app.include_router(fault_router)
 app.include_router(shapley_router)
+app.include_router(coordinator_router)
+app.include_router(comparison_router)
+app.include_router(ems_router)
 
 
 @app.get("/")
 async def root():
     return {
         "name": "Microgrid MARL Digital Twin Platform",
-        "version": "2.0.0",
+        "version": "3.0.0",
         "status": "running",
         "endpoints": {
             "training": "/training",
@@ -64,6 +68,9 @@ async def root():
             "finetune": "/finetune",
             "fault": "/fault",
             "shapley": "/shapley",
+            "coordinator": "/coordinator",
+            "comparison": "/comparison",
+            "ems": "/ems",
             "docs": "/docs",
             "redoc": "/redoc"
         }
