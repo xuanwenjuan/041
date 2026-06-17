@@ -3,26 +3,33 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 
 from .config import settings
-from .routes import training_router, inference_router, model_router, system_router
-from .storage import InfluxDBStorage, MinIOStorage
+from .routes import (
+    training_router, inference_router, model_router, system_router,
+    finetune_router, fault_router, shapley_router
+)
+from .storage import InfluxDBStorage, MinIOStorage, SCADADataLoader
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     influxdb = InfluxDBStorage()
     minio = MinIOStorage()
+    scada = SCADADataLoader()
     influxdb.connect()
     minio.connect()
+    scada.connect()
     app.state.influxdb = influxdb
     app.state.minio = minio
+    app.state.scada = scada
     yield
     influxdb.close()
+    scada.close()
 
 
 app = FastAPI(
     title="Microgrid MARL Digital Twin Platform",
     description="基于多智能体强化学习的微电网调度数字孪生平台",
-    version="1.0.0",
+    version="2.0.0",
     lifespan=lifespan
 )
 
@@ -38,19 +45,25 @@ app.include_router(training_router)
 app.include_router(inference_router)
 app.include_router(model_router)
 app.include_router(system_router)
+app.include_router(finetune_router)
+app.include_router(fault_router)
+app.include_router(shapley_router)
 
 
 @app.get("/")
 async def root():
     return {
         "name": "Microgrid MARL Digital Twin Platform",
-        "version": "1.0.0",
+        "version": "2.0.0",
         "status": "running",
         "endpoints": {
             "training": "/training",
             "inference": "/inference",
             "models": "/models",
             "system": "/system",
+            "finetune": "/finetune",
+            "fault": "/fault",
+            "shapley": "/shapley",
             "docs": "/docs",
             "redoc": "/redoc"
         }

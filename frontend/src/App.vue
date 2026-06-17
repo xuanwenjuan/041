@@ -28,6 +28,8 @@
           <MicrogridScene
             :powerFlow="currentPowerFlow"
             :topology="topology"
+            :disconnectedLines="disconnectedLines"
+            @lineClick="onLineClick"
           />
         </div>
         <div class="simulation-timeline" v-if="simulationSteps.length > 0">
@@ -61,6 +63,7 @@
         :solar="currentSolar"
         :reward="currentReward"
       />
+      <ShapleyPieChart ref="shapleyRef" />
     </div>
   </div>
 </template>
@@ -70,7 +73,8 @@ import { ref, onMounted, onUnmounted, computed } from 'vue'
 import MicrogridScene from './components/MicrogridScene.vue'
 import ControlPanel from './components/ControlPanel.vue'
 import StatusPanel from './components/StatusPanel.vue'
-import { systemAPI } from './api'
+import ShapleyPieChart from './components/ShapleyPieChart.vue'
+import { systemAPI, faultAPI } from './api'
 
 const topology = ref({ nodes: [], lines: [] })
 const currentPowerFlow = ref({ nodes: [], lines: [] })
@@ -79,6 +83,8 @@ const simulationSteps = ref([])
 const timelineIndex = ref(0)
 const autoPlaying = ref(false)
 const systemConnected = ref(false)
+const disconnectedLines = ref([])
+const shapleyRef = ref(null)
 let autoPlayInterval = null
 
 const currentStep = computed(() => {
@@ -139,6 +145,27 @@ function onSimulationComplete(steps) {
   timelineIndex.value = 0
   if (steps.length > 0) {
     applyStep(0)
+  }
+}
+
+async function onLineClick(lineId) {
+  const isDisconnected = disconnectedLines.value.includes(lineId)
+  if (isDisconnected) {
+    try {
+      await faultAPI.restore(lineId)
+      disconnectedLines.value = disconnectedLines.value.filter(l => l !== lineId)
+    } catch (e) {
+      console.error('Restore fault failed:', e)
+    }
+  } else {
+    try {
+      const res = await faultAPI.inject(lineId)
+      if (res.data.status === 'fault_injected') {
+        disconnectedLines.value = [...disconnectedLines.value, lineId]
+      }
+    } catch (e) {
+      console.error('Inject fault failed:', e)
+    }
   }
 }
 

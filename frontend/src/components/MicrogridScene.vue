@@ -1,5 +1,5 @@
 <template>
-  <div ref="containerRef" class="scene-container"></div>
+  <div ref="containerRef" class="scene-container" @click="onCanvasClick"></div>
 </template>
 
 <script setup>
@@ -15,15 +15,24 @@ const props = defineProps({
   topology: {
     type: Object,
     default: () => ({ nodes: [], lines: [] })
+  },
+  disconnectedLines: {
+    type: Array,
+    default: () => []
   }
 })
+
+const emit = defineEmits(['lineClick', 'nodeClick'])
 
 const containerRef = ref(null)
 let scene, camera, renderer, controls
 let nodeMeshes = {}
 let lineMeshes = {}
+let lineClickTargets = {}
 let labelSprites = {}
 let animationId = null
+let raycaster = null
+let mouse = null
 let powerFlowData = { nodes: [], lines: [] }
 
 const NODE_TYPES = {
@@ -33,6 +42,14 @@ const NODE_TYPES = {
   load: { color: 0xFF6347, size: 0.5, shape: 'octahedron' },
   grid: { color: 0x4169E1, size: 0.7, shape: 'icosahedron' },
   bus: { color: 0x32CD32, size: 0.4, shape: 'sphere' }
+}
+
+const LINE_LABELS = {
+  l1: 'PV-Bus',
+  l2: 'BESS-Bus',
+  l3: 'Diesel-Bus',
+  l4: 'Bus-Load',
+  l5: 'Bus-Grid'
 }
 
 function createLabel(text, position) {
@@ -93,7 +110,7 @@ function createNodeMesh(node) {
   return mesh
 }
 
-function createLineMesh(line, nodeMap) {
+function createLineMesh(line, nodeMap, isDisconnected = false) {
   const fromNode = nodeMap[line.from]
   const toNode = nodeMap[line.to]
   if (!fromNode || !toNode) return null
@@ -103,16 +120,54 @@ function createLineMesh(line, nodeMap) {
   const start = new THREE.Vector3(fromPos[0], fromPos[1], fromPos[2])
   const end = new THREE.Vector3(toPos[0], toPos[1], toPos[2])
 
+  const midPoint = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5)
+
   const points = [start, end]
   const geometry = new THREE.BufferGeometry().setFromPoints(points)
   const material = new THREE.LineBasicMaterial({
-    color: 0x888888,
+    color: isDisconnected ? 0xff0000 : 0x888888,
     linewidth: 2,
     transparent: true,
-    opacity: 0.8
+    opacity: isDisconnected ? 0.3 : 0.8
   })
   const lineObj = new THREE.Line(geometry, material)
-  lineObj.userData = { id: line.id, from: line.from, to: line.to }
+  lineObj.userData = { id: line.id, from: line.from, to: line.to, isDisconnected }
+
+  const clickGeometry = new THREE.CylinderGeometry(0.15, 0.15, start.distanceTo(end), 8)
+  clickGeometry.rotateX(Math.PI / 2)
+  const clickMaterial = new THREE.MeshBasicMaterial({
+    visible: false,
+    transparent: true,
+    opacity: 0
+  })
+  const clickTarget = new THREE.Mesh(clickGeometry, clickMaterial)
+  clickTarget.position.copy(midPoint)
+  clickTarget.lookAt(end)
+  clickTarget.userData = { id: line.id, type: 'line_click', from: line.from, to: line.to }
+  lineClickTargets[line.id] = clickTarget
+
+  if (!isDisconnected) {
+    const labelCanvas = document.createElement('canvas')
+    labelCanvas.width = 128
+    labelCanvas.height = 32
+    const lctx = labelCanvas.getContext('2d')
+    lctx.fillStyle = 'rgba(0,0,0,0.5)'
+    lctx.fillRect(0, 0, 128, 32)
+    lctx.font = '14px Arial'
+    lctx.fillStyle = '#aaa'
+    lctx.textAlign = 'center'
+    lctx.textBaseline = 'middle'
+    lctx.fillText(LINE_LABELS[line.id] || line.id, 64, 16)
+    const lineLabelTexture = new THREE.CanvasTexture(labelCanvas)
+    const lineLabelSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: lineLabelTexture, transparent: true, depthTest: false
+    }))
+    lineLabelSprite.position.copy(midPoint)
+    lineLabelSprite.position.y += 0.4
+    lineLabelSprite.scale.set(1.5, 0.4, 1.0)
+    labelSprites[`line_${line.id}`] = lineLabelSprite
+  }
+
   return lineObj
 }
 
@@ -129,6 +184,23 @@ function powerToColor(power, voltage = 1.0) {
   const saturation = 0.6 + Math.abs(normalizedPower) * 0.4
   const lightness = 0.4 + (voltage - 1.0) * 0.3
   return new THREE.Color().setHSL(hue, saturation, Math.max(0.2, Math.min(0.8, lightness)))
+}
+
+function onCanvasClick(event) {
+  if (!raycaster || !camera || !containerRef.value) return
+  const rect = containerRef.value.getBoundingClientRect()
+  mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
+  mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
+  raycaster.setFromCamera(mouse, camera)
+
+  const clickTargets = Object.values(lineClickTargets)
+  const intersects = raycaster.intersectObjects(clickTargets)
+  if (intersects.length > 0) {
+    const hit = intersects[0].object
+    if (hit.userData.type === 'line_click') {
+      emit('lineClick', hit.userData.id)
+    }
+  }
 }
 
 function initScene() {
@@ -155,6 +227,9 @@ function initScene() {
   controls.minDistance = 3
   controls.maxDistance = 30
   controls.maxPolarAngle = Math.PI / 2.1
+
+  raycaster = new THREE.Raycaster()
+  mouse = new THREE.Vector2()
 
   const ambientLight = new THREE.AmbientLight(0x404060, 0.6)
   scene.add(ambientLight)
@@ -185,9 +260,11 @@ function buildTopology(topology) {
   Object.values(nodeMeshes).forEach(m => scene.remove(m))
   Object.values(lineMeshes).forEach(m => scene.remove(m))
   Object.values(labelSprites).forEach(s => scene.remove(s))
+  Object.values(lineClickTargets).forEach(t => scene.remove(t))
   nodeMeshes = {}
   lineMeshes = {}
   labelSprites = {}
+  lineClickTargets = {}
 
   const nodeMap = {}
   topology.nodes.forEach(node => {
@@ -202,10 +279,14 @@ function buildTopology(topology) {
   })
 
   topology.lines.forEach(line => {
-    const lineMesh = createLineMesh(line, nodeMap)
+    const isDisconnected = props.disconnectedLines.includes(line.id)
+    const lineMesh = createLineMesh(line, nodeMap, isDisconnected)
     if (lineMesh) {
       lineMeshes[line.id] = lineMesh
       scene.add(lineMesh)
+    }
+    if (lineClickTargets[line.id]) {
+      scene.add(lineClickTargets[line.id])
     }
   })
 }
@@ -227,9 +308,15 @@ function updateVisualization(pf) {
   pf.lines.forEach(line => {
     const lineMesh = lineMeshes[line.id]
     if (lineMesh && lineMesh.material) {
-      const color = powerToColor(line.power, 1.0)
-      lineMesh.material.color.copy(color)
-      lineMesh.material.opacity = 0.6 + Math.min(0.4, Math.abs(line.power) / 150)
+      const isDisconnected = props.disconnectedLines.includes(line.id)
+      if (isDisconnected) {
+        lineMesh.material.color.set(0xff0000)
+        lineMesh.material.opacity = 0.2
+      } else {
+        const color = powerToColor(line.power, 1.0)
+        lineMesh.material.color.copy(color)
+        lineMesh.material.opacity = 0.6 + Math.min(0.4, Math.abs(line.power) / 150)
+      }
     }
   })
 }
@@ -247,8 +334,14 @@ function animate() {
     } else if (mesh.userData.type === 'bess') {
       const pulse = 1 + Math.sin(time * 2) * 0.05
       mesh.scale.setScalar(pulse)
-    } else {
-      mesh.position.y = mesh.position.y * 0 + (mesh.userData.type === 'bus' ? 0 : 0)
+    }
+  })
+
+  Object.keys(lineClickTargets).forEach(id => {
+    const target = lineClickTargets[id]
+    if (target.material) {
+      const isDisconnected = props.disconnectedLines.includes(id)
+      target.material.visible = !isDisconnected
     }
   })
 
@@ -275,6 +368,12 @@ watch(() => props.topology, (newVal) => {
   }
 }, { deep: true })
 
+watch(() => props.disconnectedLines, () => {
+  if (props.topology && props.topology.nodes && scene) {
+    buildTopology(props.topology)
+  }
+}, { deep: true })
+
 onMounted(() => {
   initScene()
   animate()
@@ -296,5 +395,6 @@ onUnmounted(() => {
   width: 100%;
   height: 100%;
   position: relative;
+  cursor: pointer;
 }
 </style>

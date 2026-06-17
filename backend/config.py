@@ -19,6 +19,12 @@ class Settings:
     MINIO_BUCKET: str = os.getenv("MINIO_BUCKET", "microgrid-models")
     MINIO_SECURE: bool = os.getenv("MINIO_SECURE", "False").lower() == "true"
 
+    MYSQL_HOST: str = os.getenv("MYSQL_HOST", "localhost")
+    MYSQL_PORT: int = int(os.getenv("MYSQL_PORT", "3306"))
+    MYSQL_USER: str = os.getenv("MYSQL_USER", "microgrid")
+    MYSQL_PASSWORD: str = os.getenv("MYSQL_PASSWORD", "microgrid123")
+    MYSQL_DATABASE: str = os.getenv("MYSQL_DATABASE", "microgrid_scada")
+
     DEVICE: str = os.getenv("DEVICE", "cpu")
     SEED: int = int(os.getenv("SEED", "42"))
     TOTAL_EPISODES: int = int(os.getenv("TOTAL_EPISODES", "1000"))
@@ -33,6 +39,17 @@ class Settings:
     CRITIC_LR: float = float(os.getenv("CRITIC_LR", "3e-4"))
     ENTROPY_COEF: float = float(os.getenv("ENTROPY_COEF", "0.01"))
     VALUE_LOSS_COEF: float = float(os.getenv("VALUE_LOSS_COEF", "0.5"))
+
+    FINETUNE_LR: float = float(os.getenv("FINETUNE_LR", "1e-5"))
+    FINETUNE_EPOCHS: int = int(os.getenv("FINETUNE_EPOCHS", "5"))
+    FINETUNE_CLIP_EPS: float = float(os.getenv("FINETUNE_CLIP_EPS", "0.1"))
+
+    NOMINAL_FREQUENCY: float = 50.0
+    FREQUENCY_DEADBAND: float = 0.2
+    FREQUENCY_TOLERANCE: float = 0.5
+    INERTIA_CONSTANT: float = 5.0
+    DAMPING_COEFFICIENT: float = 2.0
+    DROOP_COEFFICIENT: float = 0.05
 
 
 settings = Settings()

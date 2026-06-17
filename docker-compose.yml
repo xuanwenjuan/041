@@ -55,11 +55,28 @@ services:
       - microgrid-net
     restart: unless-stopped
 
+  mysql:
+    image: mysql:8.0
+    container_name: microgrid-mysql
+    ports:
+      - "3306:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=root12345
+      - MYSQL_DATABASE=microgrid_scada
+      - MYSQL_USER=microgrid
+      - MYSQL_PASSWORD=microgrid123
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks:
+      - microgrid-net
+    restart: unless-stopped
+
 volumes:
   influxdb-data:
   influxdb-config:
   grafana-data:
   minio-data:
+  mysql-data:
 
 networks:
   microgrid-net:
