@@ -1,0 +1,15 @@
+apiVersion: 1
+
+datasources:
+  - name: InfluxDB-Microgrid
+    type: influxdb
+    access: proxy
+    url: http://influxdb:8086
+    isDefault: true
+    secureJsonData:
+      token: "microgrid-token"
+    jsonData:
+      version: "Flux"
+      organization: "microgrid-org"
+      defaultBucket: "microgrid-training"
+      tlsSkipVerify: true
