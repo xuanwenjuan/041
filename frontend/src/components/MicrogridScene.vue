@@ -187,10 +187,12 @@ function powerToColor(power, voltage = 1.0) {
 }
 
 function onCanvasClick(event) {
-  if (!raycaster || !camera || !containerRef.value) return
-  const rect = containerRef.value.getBoundingClientRect()
-  mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
-  mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
+  if (!raycaster || !camera || !renderer) return
+  const canvas = renderer.domElement
+  const dpr = window.devicePixelRatio || 1
+  const x = (event.offsetX / canvas.clientWidth) * 2 - 1
+  const y = -(event.offsetY / canvas.clientHeight) * 2 + 1
+  mouse.set(x, y)
   raycaster.setFromCamera(mouse, camera)
 
   const clickTargets = Object.values(lineClickTargets)
